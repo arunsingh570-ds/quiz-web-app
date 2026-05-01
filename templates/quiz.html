@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Online Quiz Exam Mode</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        .exam-shell {
+            max-width: 1100px;
+            margin: 30px auto;
+        }
+
+        .exam-top {
+            background: rgba(255,255,255,0.95);
+            border-radius: 24px;
+            padding: 24px;
+            box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+        }
+
+        .question-panel {
+            background: rgba(255,255,255,0.96);
+            border-radius: 24px;
+            padding: 28px;
+            box-shadow: 0 10px 24px rgba(0,0,0,0.12);
+            min-height: 420px;
+        }
+
+        .nav-btn-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .qnav-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            border: none;
+            font-weight: 700;
+            background: #e9ecef;
+            transition: 0.2s ease;
+        }
+
+        .qnav-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .qnav-btn.active {
+            background: #0d6efd;
+            color: white;
+        }
+
+        .qnav-btn.answered {
+            background: #198754;
+            color: white;
+        }
+
+        .qnav-btn.review {
+            background: #ffc107;
+            color: black;
+        }
+
+        .qnav-btn.locked {
+            background: #dc3545;
+            color: white;
+        }
+
+        .question-box {
+            display: none;
+        }
+
+        .question-box.active {
+            display: block;
+        }
+
+        .timer-chip {
+            padding: 8px 14px;
+            border-radius: 20px;
+            font-weight: 700;
+        }
+
+        .option-card {
+            border: 1px solid #dee2e6;
+            border-radius: 14px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            transition: 0.2s ease;
+        }
+
+        .option-card:hover {
+            background: #f8f9fa;
+        }
+
+        .locked-msg {
+            font-weight: 600;
+        }
+
+        .legend-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-right: 12px;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .legend-dot {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+
+        .legend-current { background: #0d6efd; }
+        .legend-answered { background: #198754; }
+        .legend-review { background: #ffc107; }
+        .legend-locked { background: #dc3545; }
+        .legend-notvisited { background: #e9ecef; }
+
+        .status-badge {
+            font-size: 13px;
+            padding: 6px 10px;
+            border-radius: 14px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container exam-shell">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <h2 class="text-white mb-0">Online Quiz Exam Mode</h2>
+        <div class="d-flex gap-2">
+            <a class="btn btn-secondary btn-sm" href="/admin">Admin</a>
+            <a class="btn btn-danger btn-sm" href="/logout">Logout</a>
+        </div>
+    </div>
+
+    <div class="exam-top mb-4">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-4">
+                <h5 class="mb-1">Overall Time Left</h5>
+                <div id="overallTimer" class="fs-3 fw-bold text-danger">0:00</div>
+            </div>
+            <div class="col-md-4">
+                <h5 class="mb-1">Current Question Time</h5>
+                <div id="currentQuestionTimer" class="fs-4 fw-bold text-primary">30 sec</div>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Progress</label>
+                <div class="progress" style="height: 22px;">
+                    <div id="progressBar"
+                         class="progress-bar progress-bar-striped progress-bar-animated"
+                         style="width: 0%;">
+                        0%
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <form id="quizForm" action="/submit" method="POST" onsubmit="return checkQuiz()">
+        <div class="row g-4">
+
+            <div class="col-lg-3">
+                <div class="question-panel">
+                    <h5 class="mb-3">Questions</h5>
+
+                    <div class="mb-3">
+                        <div class="legend-box"><span class="legend-dot legend-current"></span> Current</div>
+                        <div class="legend-box"><span class="legend-dot legend-answered"></span> Answered</div>
+                        <div class="legend-box"><span class="legend-dot legend-review"></span> Review</div>
+                        <div class="legend-box"><span class="legend-dot legend-locked"></span> Locked</div>
+                        <div class="legend-box"><span class="legend-dot legend-notvisited"></span> Not Visited</div>
+                    </div>
+
+                    <div class="nav-btn-grid">
+                        {% for q in questions %}
+                        <button
+                            type="button"
+                            class="qnav-btn"
+                            id="navBtn{{ loop.index0 }}"
+                            onclick="goToQuestion({{ loop.index0 }});">
+                            {{ loop.index }}
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-9">
+                <div class="question-panel">
+
+                    {% for q in questions %}
+                    <div
+                        class="question-box"
+                        id="questionBox{{ loop.index0 }}"
+                        data-index="{{ loop.index0 }}"
+                        data-locked="false"
+                        data-started="false"
+                        data-review="false">
+
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                            <div>
+                                <h4 class="mb-1">Q{{ loop.index }}. {{ q[1] }}</h4>
+                                <span class="badge bg-light text-dark status-badge" id="questionStatus{{ loop.index0 }}">Not Visited</span>
+                            </div>
+                            <span class="badge bg-warning text-dark timer-chip question-timer">30 sec</span>
+                        </div>
+
+                        <div class="option-card">
+                            <div class="form-check">
+                                <input class="form-check-input question-option" type="radio" id="q{{ q[0] }}_1" name="{{ q[0] }}" value="1">
+                                <label class="form-check-label" for="q{{ q[0] }}_1">{{ q[2] }}</label>
+                            </div>
+                        </div>
+
+                        <div class="option-card">
+                            <div class="form-check">
+                                <input class="form-check-input question-option" type="radio" id="q{{ q[0] }}_2" name="{{ q[0] }}" value="2">
+                                <label class="form-check-label" for="q{{ q[0] }}_2">{{ q[3] }}</label>
+                            </div>
+                        </div>
+
+                        <div class="option-card">
+                            <div class="form-check">
+                                <input class="form-check-input question-option" type="radio" id="q{{ q[0] }}_3" name="{{ q[0] }}" value="3">
+                                <label class="form-check-label" for="q{{ q[0] }}_3">{{ q[4] }}</label>
+                            </div>
+                        </div>
+
+                        <div class="option-card">
+                            <div class="form-check">
+                                <input class="form-check-input question-option" type="radio" id="q{{ q[0] }}_4" name="{{ q[0] }}" value="4">
+                                <label class="form-check-label" for="q{{ q[0] }}_4">{{ q[5] }}</label>
+                            </div>
+                        </div>
+
+                        <small class="text-danger d-none locked-msg">
+                            Time over for this question. You cannot attempt it now.
+                        </small>
+                    </div>
+                    {% endfor %}
+
+                    <div class="d-flex justify-content-between mt-4 flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-primary" onclick="prevQuestion()">Previous</button>
+                        <button type="button" class="btn btn-warning" onclick="toggleReview()">Mark for Review</button>
+                        <button type="button" class="btn btn-outline-primary" onclick="nextQuestion()">Next</button>
+                    </div>
+
+                    <div class="mt-4">
+                        <button class="btn btn-success w-100" type="submit">Submit Quiz</button>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </form>
+
+</div>
+
+<script>
+let currentIndex = 0;
+let totalQuestions = 0;
+let overallTime = 0;
+let overallInterval = null;
+let currentQuestionInterval = null;
+let questionTimers = {};
+
+function checkQuiz() {
+    return true;
+}
+
+function formatTime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = seconds % 60;
+    return m + ":" + String(s).padStart(2, "0");
+}
+
+function updateProgress() {
+    const boxes = document.querySelectorAll(".question-box");
+    let answered = 0;
+
+    boxes.forEach(function(box) {
+        const selected = box.querySelector('input[type="radio"]:checked');
+        if (selected) {
+            answered++;
+        }
+    });
+
+    const percent = boxes.length > 0 ? Math.round((answered / boxes.length) * 100) : 0;
+    const bar = document.getElementById("progressBar");
+    bar.style.width = percent + "%";
+    bar.textContent = percent + "%";
+}
+
+function updateQuestionStatus(index, text, classesToAdd = [], classesToRemove = []) {
+    const status = document.getElementById("questionStatus" + index);
+    if (!status) return;
+
+    status.textContent = text;
+    status.className = "badge status-badge";
+
+    classesToAdd.forEach(function(cls) {
+        status.classList.add(cls);
+    });
+}
+
+function updateNavButtons() {
+    const boxes = document.querySelectorAll(".question-box");
+
+    boxes.forEach(function(box, index) {
+        const btn = document.getElementById("navBtn" + index);
+        const answered = box.querySelector('input[type="radio"]:checked');
+        const locked = box.dataset.locked === "true";
+        const review = box.dataset.review === "true";
+
+        btn.classList.remove("active", "answered", "locked", "review");
+
+        if (index === currentIndex) {
+            btn.classList.add("active");
+        } else if (locked) {
+            btn.classList.add("locked");
+        } else if (review) {
+            btn.classList.add("review");
+        } else if (answered) {
+            btn.classList.add("answered");
+        }
+    });
+}
+
+function lockQuestion(box) {
+    if (box.dataset.locked === "true") return;
+
+    box.dataset.locked = "true";
+
+    const index = parseInt(box.dataset.index);
+    const selected = box.querySelector('input[type="radio"]:checked');
+    const options = box.querySelectorAll(".question-option");
+
+    if (!selected) {
+        options.forEach(function(opt) {
+            opt.disabled = true;
+        });
+
+        const msg = box.querySelector(".locked-msg");
+        msg.classList.remove("d-none");
+    }
+
+    const badge = box.querySelector(".question-timer");
+    badge.textContent = "Locked";
+    badge.classList.remove("bg-warning", "text-dark");
+    badge.classList.add("bg-danger");
+
+    updateQuestionStatus(index, "Locked", ["bg-danger", "text-white"]);
+    updateNavButtons();
+}
+
+function startQuestionTimer(index) {
+    const box = document.getElementById("questionBox" + index);
+    if (!box) return;
+
+    if (!(index in questionTimers)) {
+        questionTimers[index] = 30;
+    }
+
+    if (box.dataset.locked === "true") {
+        document.getElementById("currentQuestionTimer").textContent = "Locked";
+        return;
+    }
+
+    if (currentQuestionInterval) {
+        clearInterval(currentQuestionInterval);
+    }
+
+    box.dataset.started = "true";
+
+    const currentTimerDisplay = document.getElementById("currentQuestionTimer");
+    const badge = box.querySelector(".question-timer");
+
+    currentTimerDisplay.textContent = questionTimers[index] + " sec";
+    badge.textContent = questionTimers[index] + " sec";
+
+    const selected = box.querySelector('input[type="radio"]:checked');
+    if (selected) {
+        currentTimerDisplay.textContent = "Answered";
+        badge.textContent = "Answered";
+        badge.classList.remove("bg-warning", "text-dark");
+        badge.classList.add("bg-success");
+        updateQuestionStatus(index, "Answered", ["bg-success", "text-white"]);
+        updateNavButtons();
+        return;
+    }
+
+    if (box.dataset.review === "true") {
+        updateQuestionStatus(index, "Marked for Review", ["bg-warning", "text-dark"]);
+    } else {
+        updateQuestionStatus(index, "Current", ["bg-primary", "text-white"]);
+    }
+
+    currentQuestionInterval = setInterval(function() {
+        const selectedNow = box.querySelector('input[type="radio"]:checked');
+
+        if (selectedNow) {
+            clearInterval(currentQuestionInterval);
+            currentTimerDisplay.textContent = "Answered";
+            badge.textContent = "Answered";
+            badge.classList.remove("bg-warning", "text-dark");
+            badge.classList.add("bg-success");
+            updateQuestionStatus(index, "Answered", ["bg-success", "text-white"]);
+            updateProgress();
+            updateNavButtons();
+            return;
+        }
+
+        questionTimers[index]--;
+        currentTimerDisplay.textContent = questionTimers[index] + " sec";
+        badge.textContent = questionTimers[index] + " sec";
+
+        if (questionTimers[index] <= 0) {
+            clearInterval(currentQuestionInterval);
+            currentTimerDisplay.textContent = "Locked";
+            lockQuestion(box);
+        }
+    }, 1000);
+}
+
+function goToQuestion(index) {
+    const boxes = document.querySelectorAll(".question-box");
+
+    boxes.forEach(function(box) {
+        box.classList.remove("active");
+    });
+
+    currentIndex = index;
+    const currentBox = document.getElementById("questionBox" + currentIndex);
+    currentBox.classList.add("active");
+
+    updateNavButtons();
+    startQuestionTimer(currentIndex);
+}
+
+function nextQuestion() {
+    if (currentIndex < totalQuestions - 1) {
+        goToQuestion(currentIndex + 1);
+    }
+}
+
+function prevQuestion() {
+    if (currentIndex > 0) {
+        goToQuestion(currentIndex - 1);
+    }
+}
+
+function toggleReview() {
+    const currentBox = document.getElementById("questionBox" + currentIndex);
+    if (!currentBox) return;
+    if (currentBox.dataset.locked === "true") return;
+
+    const selected = currentBox.querySelector('input[type="radio"]:checked');
+
+    if (currentBox.dataset.review === "true") {
+        currentBox.dataset.review = "false";
+
+        if (selected) {
+            updateQuestionStatus(currentIndex, "Answered", ["bg-success", "text-white"]);
+        } else {
+            updateQuestionStatus(currentIndex, "Current", ["bg-primary", "text-white"]);
+        }
+    } else {
+        currentBox.dataset.review = "true";
+        updateQuestionStatus(currentIndex, "Marked for Review", ["bg-warning", "text-dark"]);
+    }
+
+    updateNavButtons();
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    const boxes = document.querySelectorAll(".question-box");
+    const form = document.getElementById("quizForm");
+    const overallTimerEl = document.getElementById("overallTimer");
+
+    totalQuestions = boxes.length;
+    overallTime = totalQuestions * 30;
+    overallTimerEl.textContent = formatTime(overallTime);
+
+    overallInterval = setInterval(function() {
+        overallTime--;
+        overallTimerEl.textContent = formatTime(overallTime);
+
+        if (overallTime <= 0) {
+            clearInterval(overallInterval);
+            if (currentQuestionInterval) {
+                clearInterval(currentQuestionInterval);
+            }
+            alert("Overall quiz time is over. Quiz submitted.");
+            form.submit();
+        }
+    }, 1000);
+
+    boxes.forEach(function(box, index) {
+        const options = box.querySelectorAll(".question-option");
+
+        updateQuestionStatus(index, "Not Visited", ["bg-light", "text-dark"]);
+
+        options.forEach(function(option) {
+            option.addEventListener("change", function() {
+                if (box.dataset.locked === "true") {
+                    option.checked = false;
+                    return;
+                }
+
+                box.dataset.review = "false";
+
+                updateQuestionStatus(index, "Answered", ["bg-success", "text-white"]);
+                updateProgress();
+                updateNavButtons();
+            });
+        });
+    });
+
+    goToQuestion(0);
+    updateProgress();
+});
+</script>
+
+</body>
+</html>

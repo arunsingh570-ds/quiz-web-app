@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Result</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="bg-light">
+
+<div class="container min-vh-100 d-flex align-items-center justify-content-center">
+    <div class="row w-100 justify-content-center">
+        <div class="col-lg-6 col-md-8 col-sm-10">
+
+            <div class="card login-card shadow-lg border-0 p-4 text-center">
+                <div class="mb-4">
+                    <div class="login-icon mb-3">🏆</div>
+                    <h1 class="fw-bold mb-2">Quiz Result</h1>
+                    <p class="text-muted mb-0">Here is your performance summary.</p>
+                </div>
+
+                <div class="result-score-box mb-4">
+                    <h2 class="text-success mb-1">{{ score }}</h2>
+                    <p class="mb-0 text-muted">Final Score</p>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm p-3">
+                            <h4 class="text-success mb-1">{{ correct_count }}</h4>
+                            <p class="mb-0">Correct</p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm p-3">
+                            <h4 class="text-danger mb-1">{{ wrong_count }}</h4>
+                            <p class="mb-0">Wrong</p>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="card border-0 shadow-sm p-3">
+                            <h4 class="text-warning mb-1">{{ skipped_count }}</h4>
+                            <p class="mb-0">Skipped</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid gap-2">
+                    <a class="btn btn-primary btn-lg custom-btn" href="/quiz">Try Again</a>
+                    <a class="btn btn-info btn-lg text-white custom-btn" href="/leaderboard">View Leaderboard</a>
+                    <a class="btn btn-danger btn-lg custom-btn" href="/logout">Logout</a>
+                </div>
+
+                <div class="text-center mt-4">
+                    <small class="text-muted">Online Quiz Application | Web Technology Project</small>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+</body>
+</html>
